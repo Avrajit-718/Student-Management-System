@@ -1,19 +1,41 @@
+import os
 import mysql.connector
 
 # Database Connection
+# Password comes from an environment variable so it is not stored in the code.
+# Set it first:  Windows -> set DB_PASSWORD=yourpassword
+#                Mac/Linux -> export DB_PASSWORD=yourpassword
 db = mysql.connector.connect(
     host="localhost",
     user="root",
-    password="avra123",
+    password=os.getenv("DB_PASSWORD"),
     database="studentdb"
 )
 
 cursor = db.cursor()
 
+# Create table automatically if it does not exist
+cursor.execute("""
+    CREATE TABLE IF NOT EXISTS students (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(100),
+        age INT,
+        department VARCHAR(100)
+    )
+""")
+db.commit()
+
+
 # Add Student
 def add_student():
     name = input("Enter Name: ")
-    age = int(input("Enter Age: "))
+
+    try:
+        age = int(input("Enter Age: "))
+    except ValueError:
+        print("Age must be a number!")
+        return
+
     dept = input("Enter Department: ")
 
     sql = "INSERT INTO students (name, age, department) VALUES (%s, %s, %s)"
@@ -23,6 +45,7 @@ def add_student():
     db.commit()
 
     print("Student Added Successfully!")
+
 
 # View Students
 def view_students():
@@ -37,13 +60,14 @@ def view_students():
     else:
         print("No Records Found!")
 
-# Search Student
+
+# Search Student (partial names work, e.g. "Rah" finds "Rahul")
 def search_student():
     name = input("Enter Student Name: ")
 
-    sql = "SELECT * FROM students WHERE name = %s"
+    sql = "SELECT * FROM students WHERE name LIKE %s"
 
-    cursor.execute(sql, (name,))
+    cursor.execute(sql, ("%" + name + "%",))
 
     records = cursor.fetchall()
 
@@ -54,12 +78,23 @@ def search_student():
     else:
         print("Student Not Found!")
 
+
 # Update Student
 def update_student():
-    student_id = int(input("Enter Student ID to Update: "))
+    try:
+        student_id = int(input("Enter Student ID to Update: "))
+    except ValueError:
+        print("ID must be a number!")
+        return
 
     new_name = input("Enter New Name: ")
-    new_age = int(input("Enter New Age: "))
+
+    try:
+        new_age = int(input("Enter New Age: "))
+    except ValueError:
+        print("Age must be a number!")
+        return
+
     new_dept = input("Enter New Department: ")
 
     sql = """
@@ -73,18 +108,31 @@ def update_student():
     cursor.execute(sql, val)
     db.commit()
 
-    print("Student Updated Successfully!")
+    # rowcount tells us how many rows were changed
+    if cursor.rowcount == 0:
+        print("No student found with that ID!")
+    else:
+        print("Student Updated Successfully!")
+
 
 # Delete Student
 def delete_student():
-    student_id = int(input("Enter Student ID to Delete: "))
+    try:
+        student_id = int(input("Enter Student ID to Delete: "))
+    except ValueError:
+        print("ID must be a number!")
+        return
 
     sql = "DELETE FROM students WHERE id = %s"
 
     cursor.execute(sql, (student_id,))
     db.commit()
 
-    print("Student Deleted Successfully!")
+    if cursor.rowcount == 0:
+        print("No student found with that ID!")
+    else:
+        print("Student Deleted Successfully!")
+
 
 # Main Menu
 while True:
@@ -120,3 +168,7 @@ while True:
 
     else:
         print("Invalid Choice!")
+
+# Close the connection when the program ends
+cursor.close()
+db.close()
